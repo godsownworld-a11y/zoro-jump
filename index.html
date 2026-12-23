@@ -741,8 +741,28 @@ function resize(){
 }
 window.addEventListener("resize", function(){ resize(); checkOrientation(); });
 window.addEventListener("orientationchange", function(){
-  setTimeout(function(){ resize(); checkOrientation(); }, 60);
+  /* iOS Safari reports the new size late after rotation; re-check a
+     few times so the canvas bitmap never stays at the old aspect */
+  [60, 250, 600].forEach(function(ms){
+    setTimeout(function(){ resize(); checkOrientation(); }, ms);
+  });
 });
+if(window.visualViewport)
+  window.visualViewport.addEventListener("resize", function(){ resize(); });
+/* Keep the canvas bitmap exactly matched to its CSS box. If they drift
+   apart (rotation, fullscreen, Safari toolbar show/hide) the browser
+   stretches the bitmap and every sprite — character, coins, moon —
+   looks squashed wide. ResizeObserver + a per-frame check in frame()
+   make that impossible. */
+if(window.ResizeObserver)
+  new ResizeObserver(function(){ resize(); }).observe(stage);
+function syncCanvasSize(){
+  var r = stage.getBoundingClientRect();
+  var d = Math.min(window.devicePixelRatio || 1, 2);
+  if(Math.abs(canvas.width  - Math.round(r.width  * d)) > 1 ||
+     Math.abs(canvas.height - Math.round(r.height * d)) > 1)
+    resize();
+}
 
 /* Landscape-first: portrait phones get a rotate overlay and the game
    pauses behind it; turning sideways resumes automatically.
@@ -1765,7 +1785,7 @@ function drawCoin(c){
   if(c.got) return;
   var x = c.x - cam.x, y = c.y + Math.sin(time*2.6 + c.phase)*4;
   if(x < -30 || x > viewW+30) return;
-  var sq = Math.abs(Math.cos(time*3.4 + c.phase))*0.75 + 0.25;
+  var sq = Math.abs(Math.cos(time*3.4 + c.phase))*0.55 + 0.45;  /* coin spin, stays near-circular */
   ctx.save(); ctx.translate(x,y); ctx.scale(sq,1);
   var g = ctx.createRadialGradient(-4,-5,2,0,0,15);
   g.addColorStop(0,"#fff3b0"); g.addColorStop(0.6,"#ffc61a"); g.addColorStop(1,"#e79b00");
@@ -1933,7 +1953,7 @@ function drawPlayer(){
   ctx.fillStyle = "rgba(0,0,0,.42)";
   ctx.beginPath(); ctx.ellipse(cx, Math.min(feet+6, VIEW_H-8), 16, 4.6, 0, 0, 7); ctx.fill();
 
-  var sq = p.squash;
+  var sq = clamp(p.squash, 0.84, 1.14);   /* gentle squash, never flattened */
   var airTilt = p.grounded ? 0 : clamp(p.vy*0.00022,-0.16,0.2)*p.face;
   ctx.save();
   ctx.translate(cx, feet);
@@ -2042,6 +2062,7 @@ function draw(){
 var lastTs = 0;
 function frame(ts){
   requestAnimationFrame(frame);
+  syncCanvasSize();   /* never render a stretched bitmap */
   if(!lastTs) lastTs = ts;
   var dt = Math.min((ts-lastTs)/1000, 0.033);
   lastTs = ts;

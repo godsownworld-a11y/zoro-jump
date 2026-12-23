@@ -1181,6 +1181,126 @@ var LEVELS = [
   });
 })();
 /*ENRICH_END*/
+/*HARDEN_START*/
+/* Final difficulty pass (user request): every level harder, levels 16-20
+   extra hard / near-impossible but still completable. Physics bounds:
+   jump height ~173px, flat jump range ~285px (MOVE 330, JUMP 800,
+   GRAV 1850), so spike strips are capped at 185px and every added
+   hazard keeps clear landing room around spawn/door/checkpoints/portals. */
+(function hardenLevels(){
+  function rectHit(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+  function patrolClear(L, min, max, gy){
+    var body={x:min, y:gy-38, w:(max-min)+38, h:38};
+    for(var i=0;i<L.platforms.length;i++){ var p=L.platforms[i];
+      var ph = (!p.ground && p.h<=60) ? 48 : p.h;
+      if(!p.ground && rectHit(body,{x:p.x,y:p.y,w:p.w,h:ph})) return false; }
+    return true;
+  }
+  function pointClear(L, x, w, pad){
+    var bad=[L.door.x, L.spawn[0]];
+    L.checkpoints.forEach(function(c){ bad.push(c[0]); });
+    L.portals.forEach(function(p){ bad.push(p.x); bad.push(p.tx); });
+    for(var i=0;i<bad.length;i++)
+      if(x-pad < bad[i]+56 && x+w+pad > bad[i]-56) return false;
+    return true;
+  }
+  function spikeClear(L, x, w, gy){
+    if(!pointClear(L,x,w,70)) return false;
+    if(!patrolClear(L,x,x+w-38,gy)) return false;
+    for(var i=0;i<L.spikes.length;i++){ var sp=L.spikes[i];
+      if(Math.abs(sp.y-gy)<2 && x-55 < sp.x+sp.w && x+w+55 > sp.x) return false; }
+    for(var j=0;j<L.enemies.length;j++){ var e=L.enemies[j];
+      if(Math.abs(e.y-gy)<2 && x-20 < e.max+38 && x+w+20 > e.min) return false; }
+    return true;
+  }
+  function enemyClear(L, min, max, gy){
+    if(!pointClear(L,min,(max-min)+38,40)) return false;
+    if(!patrolClear(L,min,max,gy)) return false;
+    for(var i=0;i<L.spikes.length;i++){ var sp=L.spikes[i];
+      if(Math.abs(sp.y-gy)<2 && min < sp.x+sp.w && max+38 > sp.x) return false; }
+    return true;
+  }
+  LEVELS.forEach(function(L, idx){
+    var late = idx>=15, mid = idx>=5;
+    var grounds=L.platforms.filter(function(p){return p.ground;})
+                           .slice().sort(function(a,b){return a.x-b.x;});
+    /* faster enemies + faster moving platforms (timing pressure) */
+    var eMul = late?1.6 : idx>=10?1.45 : mid?1.35 : idx>=1?1.25 : 1.2;
+    var eCap = late?195 : idx>=10?170 : mid?150 : idx>=1?125 : 95;
+    L.enemies.forEach(function(e){ e.speed=Math.min(eCap, Math.round(e.speed*eMul)); });
+    var mMul = late?1.55 : mid?1.35 : 1.2;
+    L.moving.forEach(function(m){ m.speed=Math.min(2.2, m.speed*mMul); });
+    /* wider spike strips, clamped on their ground + clear of key points */
+    var widen = late?60 : mid?40 : 24, spikeCap = late?185 : mid?165 : 140;
+    L.spikes.forEach(function(sp){
+      var gr=null;
+      grounds.forEach(function(g){ if(Math.abs(g.y-sp.y)<2 && sp.x>=g.x && sp.x+sp.w<=g.x+g.w) gr=g; });
+      if(!gr) return;
+      for(var nw=Math.min(spikeCap, sp.w+widen); nw>sp.w; nw-=10){
+        var nx=Math.round(sp.x-(nw-sp.w)/2);
+        nx=Math.max(gr.x+24, Math.min(nx, gr.x+gr.w-24-nw));
+        if(nx>=gr.x+24 && pointClear(L,nx,nw,35)){ sp.x=nx; sp.w=nw; break; }
+      }
+    });
+    /* tighter landings: shrink floating platforms (never door/checkpoint/
+       portal platforms or tall walls), centred so routes stay aligned */
+    if(idx>=5){
+      var shrink = late?0.75 : idx>=10?0.82 : 0.88;
+      L.platforms.forEach(function(p){
+        if(p.ground || p.h>60 || p.w<110) return;
+        var key=[L.door.x].concat(L.checkpoints.map(function(c){return c[0];}))
+          .concat(L.portals.map(function(q){return q.tx;}));
+        for(var i=0;i<key.length;i++)
+          if(Math.abs(p.y-(i===0?L.door.y:p.y))<2 && key[i]>=p.x-10 && key[i]<=p.x+p.w+10) return;
+        var nw=Math.max(78, Math.round(p.w*shrink));
+        p.x=Math.round(p.x+(p.w-nw)/2); p.w=nw;
+      });
+    }
+    /* extra spike strips (combos) */
+    var wantSpikes = idx===0?1 : late?2 : mid?2 : 1;
+    for(var si=0; si<wantSpikes; si++){
+      var placed=false;
+      for(var gi=0; gi<grounds.length && !placed; gi++){
+        var gr=grounds[gi]; if(gr.w<380) continue;
+        var sw = idx===0?80 : late?150 : mid?125 : 105;
+        for(var f=0.20; f<=0.82 && !placed; f+=0.07){
+          var sx=Math.round(gr.x+gr.w*f-sw/2);
+          if(sx>gr.x+90 && sx+sw<gr.x+gr.w-90 && spikeClear(L,sx,sw,gr.y)){
+            L.spikes.push(S(sx,gr.y,sw)); placed=true;
+          }
+        }
+      }
+    }
+    /* extra patrol enemies */
+    var wantEnemies = late?2 : idx>=8?2 : idx>=1?1 : 0;
+    for(var ei=0; ei<wantEnemies; ei++){
+      var done=false;
+      for(var gj=0; gj<grounds.length && !done; gj++){
+        var g2=grounds[gj]; if(g2.w<400) continue;
+        for(var f2=0.22; f2<=0.80 && !done; f2+=0.08){
+          var ex=Math.round(g2.x+g2.w*f2), emin=ex-80, emax=ex+80;
+          if(emin>g2.x+85 && emax+38<g2.x+g2.w-85 && enemyClear(L,emin,emax,g2.y)){
+            L.enemies.push(E(ex,g2.y,emin,emax,Math.min(eCap, 78+idx*6)));
+            done=true;
+          }
+        }
+      }
+    }
+    /* fewer checkpoints late: one safety net only from level 15 on */
+    if(idx>=14 && L.checkpoints.length>1) L.checkpoints=L.checkpoints.slice(0,1);
+    /* hungrier doors: more coins + longer waits */
+    var total=L.coins.length;
+    var frac = late?0.75 : idx>=10?0.68 : mid?0.56 : idx>=1?0.52 : 0.25;
+    var need=Math.max(L.door.coins+(late?1:0), Math.round(total*frac));
+    L.door.coins=Math.min(total-(late?1:2), need);
+    var waitFloor = late?3 : mid?2 : idx>=1?1 : 0;
+    L.door.wait=Math.min(5, Math.max(L.door.wait, waitFloor) + (late?1:0));
+    L.hint=(late?"EXTRA HARD. ":"")+"Door needs "+L.door.coins+" coins"+
+           (L.door.wait?(", then wait "+L.door.wait+"s by it!"):"!");
+  });
+})();
+/*HARDEN_END*/
+
 
 /* ---------------- State ---------------- */
 var state = "menu";            // menu | playing | paused | won | dying

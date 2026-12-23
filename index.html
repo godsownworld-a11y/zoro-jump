@@ -856,7 +856,7 @@ var LEVELS = [
   hint:"Step into the hologram portal. Then wait by the door!",
   platforms:[ G(0,470,1150), G(1150,470,1200),
     P(1085,168,70,302),                       /* tall wall — portal only */
-    P(300,356,160), P(620,300,150), P(1350,356,160), P(1880,300,330), P(1620,386,130) ],
+    P(300,356,160), P(620,300,150), P(1350,356,160), P(1880,300,330), P(1620,376,130) ],
   moving:[], spikes:[ S(1420,470,104) ],
   coins:[C(350,316),C(420,316),C(670,260),C(740,260),C(1400,316),C(1470,316),C(1950,260),C(2030,260),C(2110,260)],
   enemies:[E(520,470,430,760,70), E(1700,470,1600,1830,85)],
@@ -882,7 +882,7 @@ var LEVELS = [
   hint:"Everything at once! 6 coins, then wait by the door.",
   platforms:[ G(0,470,420), G(540,470,330), G(1180,470,360), G(2050,470,900),
     P(430,360,118), P(700,340,140), P(980,320,120), P(1300,340,140),
-    P(1620,300,130), P(2160,340,140), P(2440,292,150) ],
+    P(1620,300,130), P(2160,340,140), P(2440,292,150), P(1950,470,64) ],
   moving:[ M(1580,412,118,"x",92,1.15,0), M(1830,378,118,"y",88,1.25,1.0) ],
   spikes:[ S(640,470,92), S(1330,470,104), S(2240,470,116) ],
   coins:[C(480,320),C(745,300),C(815,300),C(1035,280),C(1350,300),C(1420,300),
@@ -1078,6 +1078,30 @@ var LEVELS = [
    - coin arcs over pits, optional moving-platform coin routes
    - enemy speed ramps with level index */
 (function enrichLevels(){
+  function rectHit(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
+  /* a coin (r=14) must never sit inside / clipping any platform or mover,
+     and never duplicate an existing coin */
+  function coinClear(L, cx, cy){
+    for(var i=0;i<L.platforms.length;i++){ var p=L.platforms[i];
+      var ph = (!p.ground && p.h<=60) ? 48 : p.h;   /* drawn underside + tip */
+      var nx=Math.max(p.x,Math.min(cx,p.x+p.w)), ny=Math.max(p.y,Math.min(cy,p.y+ph));
+      if(Math.hypot(cx-nx,cy-ny) < 17) return false; }
+    for(var j=0;j<L.moving.length;j++){ var m=L.moving[j];
+      if(rectHit({x:cx-15,y:cy-15,w:30,h:30}, m)) return false; }
+    for(var k=0;k<L.coins.length;k++)
+      if(Math.hypot(cx-L.coins[k].x, cy-L.coins[k].y) < 34) return false;
+    return true;
+  }
+  function addCoin(L, cx, cy){ if(coinClear(L,cx,cy)) L.coins.push(C(Math.round(cx),Math.round(cy))); }
+  /* enemy patrol body (38x38 above its ground line) must not intersect
+     any floating platform / wall along the whole patrol */
+  function patrolClear(L, min, max, gy){
+    var body={x:min, y:gy-38, w:(max-min)+38, h:38};
+    for(var i=0;i<L.platforms.length;i++){ var p=L.platforms[i];
+      var ph = (!p.ground && p.h<=60) ? 48 : p.h;
+      if(!p.ground && rectHit(body,{x:p.x,y:p.y,w:p.w,h:ph})) return false; }
+    return true;
+  }
   function clearOf(L, x, w, pad){
     var bad = [L.door.x, L.spawn[0]];
     L.checkpoints.forEach(function(c){ bad.push(c[0]); });
@@ -1090,14 +1114,27 @@ var LEVELS = [
   LEVELS.forEach(function(L, idx){
     var grounds = L.platforms.filter(function(p){ return p.ground; })
                              .slice().sort(function(a,b){ return a.x-b.x; });
-    /* enemy speed ramp */
-    L.enemies.forEach(function(e){ e.speed = Math.min(150, e.speed + idx*2); });
+    /* enemy speed ramp + clamp patrols fully onto their ground segment
+       (max is the body's left edge, so max+38 must stay on the ground) */
+    L.enemies.forEach(function(e){
+      e.speed = Math.min(150, e.speed + idx*2);
+      var seg=null;
+      grounds.forEach(function(gr){
+        if(Math.abs(gr.y-e.y)<2 && e.x+19>=gr.x && e.x+19<=gr.x+gr.w) seg=gr;
+      });
+      if(seg){
+        e.min = Math.max(seg.x+4, e.min);
+        e.max = Math.min(seg.x+seg.w-42, e.max);
+        if(e.max < e.min) e.max = e.min;
+        e.x = Math.max(e.min, Math.min(e.max, e.x));
+      }
+    });
     /* coin arcs over pits between grounds */
     for(var g=0; g<grounds.length-1; g++){
       var a=grounds[g], b=grounds[g+1], gap=b.x-(a.x+a.w);
       if(gap>=70 && gap<=320 && Math.abs(a.y-b.y)<=60){
         var cx=a.x+a.w+gap/2;
-        L.coins.push(C(cx-gap*0.28, a.y-96), C(cx, a.y-122), C(cx+gap*0.28, a.y-96));
+        addCoin(L, cx-gap*0.28, a.y-96); addCoin(L, cx, a.y-122); addCoin(L, cx+gap*0.28, a.y-96);
       }
     }
     /* extra spikes + enemies on wide grounds */
@@ -1108,7 +1145,8 @@ var LEVELS = [
         for(var si=0; si<spots.length; si++){
           var sw = 84 + Math.min(36, idx*2);
           var sx = Math.round(gr.x + gr.w*spots[(si+idx)%spots.length] - sw/2);
-          if(sx > gr.x+150 && sx+sw < gr.x+gr.w-150 && clearOf(L,sx,sw,120)){
+          if(sx > gr.x+150 && sx+sw < gr.x+gr.w-150 && clearOf(L,sx,sw,120) &&
+             patrolClear(L, sx, sx+sw-38, gr.y)){
             L.spikes.push(S(sx, gr.y, sw)); break;
           }
         }
@@ -1116,7 +1154,8 @@ var LEVELS = [
       if(idx>=1 && gr.w>=640){
         for(var ei=0; ei<spots.length; ei++){
           var ex = Math.round(gr.x + gr.w*spots[(ei+idx+2)%spots.length]);
-          if(ex > gr.x+170 && ex < gr.x+gr.w-170 && clearOf(L,ex-20,40,130)){
+          if(ex > gr.x+170 && ex < gr.x+gr.w-170 && clearOf(L,ex-20,40,130) &&
+             patrolClear(L, ex-85, ex+85, gr.y)){
             L.enemies.push(E(ex, gr.y, ex-85, ex+85, Math.min(145, 62+idx*4)));
             break;
           }
@@ -1128,10 +1167,14 @@ var LEVELS = [
       var mid = grounds[Math.floor(grounds.length/2)];
       if(mid && mid.w>=460){
         var mx = mid.x + mid.w/2 - 60;
-        if(clearOf(L, mx, 120, 40)){
-          L.moving.push(M(mx, mid.y-138, 120, idx%2? "y":"x", idx%2? 46:78,
+        var mAxis = idx%2? "y":"x", mRange = idx%2? 46:78;
+        var mPath = mAxis==="x" ? {x:mx-mRange,y:mid.y-138,w:120+2*mRange,h:22}
+                                : {x:mx,y:mid.y-138-mRange,w:120,h:22+2*mRange};
+        var pathClear = !L.platforms.some(function(p){ return rectHit(mPath,p); });
+        if(clearOf(L, mx, 120, 40) && pathClear){
+          L.moving.push(M(mx, mid.y-138, 120, mAxis, mRange,
                           0.85 + Math.min(0.5, idx*0.03), idx*0.7));
-          L.coins.push(C(mx+24, mid.y-178), C(mx+60, mid.y-192), C(mx+96, mid.y-178));
+          addCoin(L, mx+24, mid.y-178); addCoin(L, mx+60, mid.y-192); addCoin(L, mx+96, mid.y-178);
         }
       }
     }
@@ -1791,36 +1834,68 @@ function drawHills(off, base, amp, color, alpha){
 function drawPlatform(s){
   var x = s.x - cam.x, y = s.y;
   if(x + s.w < -30 || x > viewW+30) return;
-  var h = Math.min(s.h + 200, VIEW_H - y + 230);
-  /* slate body */
-  var g = ctx.createLinearGradient(0,y,0,y+h);
-  g.addColorStop(0,"#263449"); g.addColorStop(0.25,"#18243a"); g.addColorStop(1,"#0b1220");
-  ctx.fillStyle = g; rr(x,y,s.w,h,10); ctx.fill();
-  ctx.strokeStyle = "rgba(148,197,255,.16)"; ctx.lineWidth = 1.2; rr(x+0.6,y+0.6,s.w-1.2,h-1.2,10); ctx.stroke();
-  /* stone flecks */
-  ctx.fillStyle = "rgba(220,234,255,.07)";
-  var n = Math.floor(s.w/46);
-  for(var i=0;i<n;i++){
-    var sx = x + 14 + hash(s.x+i*7)*(s.w-28);
-    var sy = y + 30 + hash(s.x+i*13)*Math.max(8,h-44);
-    if(sy < y+h-6){ ctx.beginPath(); ctx.ellipse(sx,sy,6,3.2,0,0,7); ctx.fill(); }
+  function topEdge(w){
+    var gg = ctx.createLinearGradient(x,0,x+w,0);
+    gg.addColorStop(0,"#5f87ad"); gg.addColorStop(0.5,"#a9c6de"); gg.addColorStop(1,"#5f87ad");
+    ctx.fillStyle = gg; rr(x-2,y-4,w+4,11,6); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.5)"; rr(x+4,y-3,w-8,2.6,1.3); ctx.fill();
+    ctx.fillStyle = "rgba(232,179,75,.85)"; ctx.fillRect(x-2,y+6,w+4,1.6);
   }
-  /* luminous top edge */
-  var gg = ctx.createLinearGradient(x,0,x+s.w,0);
-  gg.addColorStop(0,"#5f87ad"); gg.addColorStop(0.5,"#a9c6de"); gg.addColorStop(1,"#5f87ad");
-  ctx.fillStyle = gg; rr(x-2,y-4,s.w+4,11,6); ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,.5)"; rr(x+4,y-3,s.w-8,2.6,1.3); ctx.fill();
-  ctx.fillStyle = "rgba(232,179,75,.85)"; ctx.fillRect(x-2,y+6,s.w+4,1.6);
-  /* occasional crystal shard */
-  var shards = Math.floor(s.w/150);
-  for(var j=0;j<shards;j++){
-    if(hash(s.x*3+j*17) < 0.45) continue;
-    var tx = x + 22 + hash(s.x+j*29)*(s.w-44);
-    ctx.fillStyle = hash(j+s.x) > 0.5 ? "rgba(169,198,222,.9)" : "rgba(232,179,75,.9)";
-    ctx.beginPath();
-    ctx.moveTo(tx,y-4); ctx.lineTo(tx+4.5,y-15); ctx.lineTo(tx+9,y-4);
-    ctx.closePath(); ctx.fill();
+  function flecks(h){
+    ctx.fillStyle = "rgba(220,234,255,.07)";
+    var n = Math.floor(s.w/46);
+    for(var i=0;i<n;i++){
+      var sx = x + 14 + hash(s.x+i*7)*Math.max(4,s.w-28);
+      var sy = y + 16 + hash(s.x+i*13)*Math.max(6,h-26);
+      if(sy < y+h-5){ ctx.beginPath(); ctx.ellipse(sx,sy,6,3.2,0,0,7); ctx.fill(); }
+    }
   }
+  if(s.ground){
+    /* Ground blocks always extend to the bottom of the screen —
+       one consistent baseline, never a hanging box. */
+    var gh = VIEW_H - y + 280;
+    var g = ctx.createLinearGradient(0,y,0,y+gh);
+    g.addColorStop(0,"#263449"); g.addColorStop(0.18,"#18243a"); g.addColorStop(1,"#0b1220");
+    ctx.fillStyle = g; ctx.fillRect(x,y,s.w,gh);
+    flecks(Math.min(gh,150));
+    topEdge(s.w);
+    return;
+  }
+  if(s.h > 60){
+    /* Tall wall/pillar: full height, finished sides, sits on the ground. */
+    var wg = ctx.createLinearGradient(x,y,x+s.w,y);
+    wg.addColorStop(0,"#1c2a42"); wg.addColorStop(0.5,"#263449"); wg.addColorStop(1,"#141f33");
+    ctx.fillStyle = wg; rr(x,y,s.w,s.h,8); ctx.fill();
+    ctx.strokeStyle = "rgba(148,197,255,.28)"; ctx.lineWidth = 1.4;
+    rr(x+0.7,y+0.7,s.w-1.4,s.h-1.4,8); ctx.stroke();
+    ctx.fillStyle = "rgba(232,179,75,.5)";
+    ctx.fillRect(x+7,y+14,2,s.h-28); ctx.fillRect(x+s.w-9,y+14,2,s.h-28);
+    flecks(s.h);
+    topEdge(s.w);
+    return;
+  }
+  /* Floating platform: one consistent finished slab everywhere —
+     24px body with a tapered island underside and crystal tip.
+     Never a tall hanging box. */
+  var inset = Math.min(26, s.w*0.22);
+  var bg = ctx.createLinearGradient(0,y,0,y+46);
+  bg.addColorStop(0,"#2b3d59"); bg.addColorStop(0.55,"#1a2740"); bg.addColorStop(1,"#101a2c");
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.lineTo(x+s.w,y);
+  ctx.lineTo(x+s.w-inset,y+24);
+  ctx.lineTo(x+s.w/2,y+42);
+  ctx.lineTo(x+inset,y+24);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(148,197,255,.30)"; ctx.lineWidth = 1.3; ctx.stroke();
+  flecks(22);
+  /* crystal tip */
+  ctx.fillStyle = "rgba(232,179,75,.9)";
+  ctx.beginPath();
+  ctx.moveTo(x+s.w/2-4.5,y+34); ctx.lineTo(x+s.w/2,y+48); ctx.lineTo(x+s.w/2+4.5,y+34);
+  ctx.closePath(); ctx.fill();
+  topEdge(s.w);
 }
 function drawMoving(m){
   var x = m.x - cam.x, y = m.y;
@@ -2101,10 +2176,10 @@ function draw(){
   if(shake > 0)
     ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
   drawBackground();
+  level.platforms.forEach(drawPlatform);
   level.checkpoints.forEach(drawCheckpoint);
   level.portals.forEach(drawPortal);
   drawDoor();
-  level.platforms.forEach(drawPlatform);
   moving.forEach(drawMoving);
   level.spikes.forEach(drawSpikes);
   coins.forEach(drawCoin);

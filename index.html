@@ -369,6 +369,84 @@
     .intro-logo path{stroke-dashoffset:0}
     .intro-skip{opacity:1}}
 
+
+  /* ---------- Landscape phones: wide stage, compact HUD/menu ---------- */
+  #controls{padding-left:max(18px,env(safe-area-inset-left,0px));
+    padding-right:max(18px,env(safe-area-inset-right,0px));
+    padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
+  #hud{padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px))}
+  @media (orientation:landscape) and (max-height:540px){
+    #hud{padding-top:5px;padding-bottom:5px;gap:8px}
+    #hud .brand{font-size:14px}
+    #hud .brand small{display:none}
+    .pill{font-size:12px}
+    .icon-btn{width:34px;height:34px}
+    #controls{padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
+    .ctl{width:min(17dvh,72px);height:min(17dvh,72px)}
+    .ctl.jump{width:min(26dvh,112px);height:min(17dvh,72px)}
+    .menu-ui{padding:14px clamp(18px,4vw,44px) 14px;
+      padding-left:max(clamp(18px,4vw,44px),env(safe-area-inset-left,0px));
+      padding-right:max(clamp(18px,4vw,44px),env(safe-area-inset-right,0px))}
+    .menu-main{flex-direction:row;align-items:center;gap:clamp(18px,4vw,48px);padding-top:8px}
+    .menu-left{flex:1 1 46%}
+    .menu-panel{flex:0 1 46%;width:auto;padding:14px 16px 10px}
+    .astron-mark{right:2%;top:4%;width:min(52dvh,260px);opacity:.9}
+    .presents{font-size:9.5px;letter-spacing:.34em;margin-bottom:4px}
+    h1.title{font-size:clamp(44px,15dvh,84px)}
+    .tagline{display:none}
+    .menu-list{margin-top:12px;width:min(320px,44vw)}
+    .menu-item{padding:7px 14px 7px 20px;font-size:18px}
+    .menu-item.primary{font-size:23px}
+    .account-bar{margin-top:10px;padding:9px 11px}
+    .account-status{font-size:12px;min-width:120px}
+    .acct-btn{padding:8px 11px;min-height:36px}
+    .sound-hint{margin-top:6px;font-size:11px}
+    .level-grid{max-height:52dvh;gap:6px}
+    .lvl{padding:7px 2px 6px}
+    .lvl .num{font-size:20px}
+    .lvl .nm{display:none}
+    .lvl .st{margin-top:2px}
+    .progress-note{display:none}
+    .menu-foot{display:none}
+    .sheet-wrap{padding:14px clamp(18px,5vw,56px)}
+    .sheet{padding:20px 26px 16px;max-height:94dvh;overflow-y:auto}
+    .sheet h2{font-size:clamp(30px,9dvh,44px)}
+    .stars{font-size:26px;margin-top:4px}
+    .stat{padding:8px 4px}
+    .stat b{font-size:21px}
+    .sheet .menu-list{margin-top:10px}
+    .sheet .menu-item{padding:8px 14px 8px 20px;font-size:17px}
+    .credits{margin-top:12px;padding-top:9px}
+    .intro-logo-wrap{width:min(52dvh,300px)}
+    .intro-title{margin-top:12px;font-size:clamp(20px,6dvh,34px)}
+    .intro-rule{margin-top:9px}
+    .intro-sub{margin-top:8px;font-size:13px}
+  }
+
+  /* ---------- Rotate-your-phone overlay (portrait phones only) ---------- */
+  #rotateHint{display:none !important}
+  #rotateOverlay{position:fixed;inset:0;z-index:55;display:none;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;text-align:center;padding:28px;
+    background:radial-gradient(58% 44% at 50% 40%,rgba(232,179,75,.14),rgba(232,179,75,0) 70%),
+               radial-gradient(120% 90% at 50% 0%,#0d1830 0%,#04060d 68%)}
+  body.needs-rotate #rotateOverlay{display:flex}
+  .rotate-star{width:54px;height:54px;filter:drop-shadow(0 0 16px rgba(232,179,75,.65));
+    animation:rotateStarPulse 2.2s ease-in-out infinite}
+  @keyframes rotateStarPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  .rotate-phone{width:118px;height:118px;display:grid;place-items:center}
+  .rotate-phone svg{width:100%;height:100%;overflow:visible;
+    animation:rotatePhone 2.2s cubic-bezier(.6,.05,.3,1) infinite}
+  @keyframes rotatePhone{0%,18%{transform:rotate(0deg)}55%,82%{transform:rotate(-90deg)}100%{transform:rotate(-90deg)}}
+  #rotateOverlay h2{margin:0;font-family:"Oswald",sans-serif;font-weight:600;font-size:27px;
+    letter-spacing:.22em;text-indent:.22em;text-transform:uppercase;color:#f6ecd4}
+  #rotateOverlay p{margin:0;max-width:300px;color:var(--muted);font-size:14.5px;line-height:1.55}
+  #rotateOverlay .rotate-brand{font-size:10.5px;font-weight:700;letter-spacing:.42em;
+    text-indent:.42em;color:var(--gold);text-transform:uppercase}
+  @media (prefers-reduced-motion:reduce){
+    .rotate-star,.rotate-phone svg{animation:none}
+    .rotate-phone svg{transform:rotate(-90deg)}}
+
   /* ---------- Account / save bar ---------- */
   .account-bar{margin-top:18px;border:1px solid var(--line-soft);background:var(--glass);
     padding:12px 14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:520px}
@@ -412,6 +490,31 @@
   <div class="intro-rule"></div>
   <p class="intro-sub">Presented by <b>Astron Games</b></p>
   <p class="intro-skip">Tap to skip</p>
+</div>
+
+
+<!-- Portrait phones: rotate to landscape (game pauses behind this) -->
+<div id="rotateOverlay" role="alertdialog" aria-label="Rotate your phone to play ZORO Jump in landscape">
+  <svg class="rotate-star" viewBox="0 0 100 100" aria-hidden="true">
+    <polygon points="50,6 61,37 94,38 68,58 77,90 50,71 23,90 32,58 6,38 39,37"
+      fill="rgba(232,179,75,.1)" stroke="#e8b34b" stroke-width="3" stroke-linejoin="round"/>
+  </svg>
+  <div class="rotate-phone" aria-hidden="true">
+    <svg viewBox="0 0 120 120">
+      <rect x="42" y="14" width="36" height="72" rx="7" fill="rgba(6,11,22,.7)"
+        stroke="#c7d2e4" stroke-width="2.5"/>
+      <line x1="54" y1="76" x2="66" y2="76" stroke="#e8b34b" stroke-width="2.5" stroke-linecap="round"/>
+      <polygon points="60,30 65,43 79,44 68,52 72,65 60,57 48,65 52,52 41,44 55,43"
+        fill="none" stroke="#e8b34b" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M22 96 A44 44 0 0 1 92 30" fill="none" stroke="rgba(240,208,138,.75)"
+        stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 7"/>
+      <path d="M84 22 L94 29 L85 38" fill="none" stroke="#f0d08a" stroke-width="2.5"
+        stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <h2>Rotate your phone</h2>
+  <p>ZORO Jump is made for landscape. Turn your phone sideways and the trial continues right where you left it.</p>
+  <p class="rotate-brand">Astron Games</p>
 </div>
 
 <header id="hud">
@@ -624,7 +727,57 @@ function resize(){
   viewH = canvas.height / scale;
   offY = viewH - VIEW_H;
 }
-window.addEventListener("resize", resize);
+window.addEventListener("resize", function(){ resize(); checkOrientation(); });
+window.addEventListener("orientationchange", function(){
+  setTimeout(function(){ resize(); checkOrientation(); }, 60);
+});
+
+/* Landscape-first: portrait phones get a rotate overlay and the game
+   pauses behind it; turning sideways resumes automatically.
+   Desktop and tablets are unaffected. */
+var rotatePaused = false;
+function isPortraitPhone(){
+  var w = window.innerWidth, h = window.innerHeight;
+  if(w >= h) return false;                       // landscape / square
+  if(Math.min(w, h) > 600) return false;         // tablet / desktop window
+  return !!(window.matchMedia &&
+    window.matchMedia("(pointer: coarse)").matches);
+}
+function checkOrientation(){
+  var need = isPortraitPhone();
+  document.body.classList.toggle("needs-rotate", need);
+  if(need){
+    if(typeof state !== "undefined" && (state === "playing" || state === "dying"))
+      rotatePaused = true;
+    if(typeof input !== "undefined"){
+      input.left = input.right = input.jump = input.jumpPressed = false;
+      ["btnLeft","btnRight","btnJump"].forEach(function(id){
+        var el = document.getElementById(id); if(el) el.classList.remove("on");
+      });
+    }
+  } else if(rotatePaused){
+    rotatePaused = false;                        // auto-resume in landscape
+  }
+}
+/* Android Chrome: fullscreen + orientation lock on Play.
+   iOS Safari supports neither here — the rotate overlay covers it. */
+function tryLandscapeLock(){
+  try{
+    if(!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches)) return;
+    var lock = function(){
+      try{
+        if(screen.orientation && screen.orientation.lock)
+          screen.orientation.lock("landscape").catch(function(){});
+      }catch(e){}
+    };
+    var el = document.documentElement;
+    if(el.requestFullscreen && !document.fullscreenElement){
+      var p = el.requestFullscreen();
+      if(p && p.then) p.then(lock).catch(function(){});
+      else lock();
+    } else lock();
+  }catch(e){}
+}
 
 /* ---------------- Level data ----------------
    Platforms: [x, y, w, h]  (y = top edge)
@@ -1004,11 +1157,13 @@ function show(id){
 }
 function startGame(i){
   initAudio();
+  tryLandscapeLock();
   if(i > highestUnlocked()) i = highestUnlocked();   // locked levels stay locked
   loadLevel(i);
   state = "playing";
   setMusicLevel(0.32);
   show(null);
+  checkOrientation();
 }
 function toMenu(){
   state = "menu";
@@ -1878,7 +2033,7 @@ function frame(ts){
   if(!lastTs) lastTs = ts;
   var dt = Math.min((ts-lastTs)/1000, 0.033);
   lastTs = ts;
-  if(state !== "paused"){
+  if(state !== "paused" && !rotatePaused && !document.body.classList.contains("needs-rotate")){
     var steps = 2, sdt = dt/steps;
     for(var i=0;i<steps;i++) update(sdt);
   }
@@ -1953,7 +2108,7 @@ function pauseGame(){
     " — " + coinsGot + "/" + level.coins.length + " coins";
   show("pauseScreen");
 }
-function resumeGame(){ if(state==="paused"){ state="playing"; setMusicLevel(0.32); show(null); } }
+function resumeGame(){ if(state==="paused"){ state="playing"; setMusicLevel(0.32); show(null); checkOrientation(); } }
 function nextLevel(){ startGame((levelIndex+1) % LEVELS.length); }
 
 $("playBtn").addEventListener("click", function(){ initAudio(); sfx.select(); startGame(highestUnlocked()); });
@@ -2021,6 +2176,7 @@ loadLevel(0, true);
 state = "menu";
 buildLevelGrid();
 show("startScreen");
+checkOrientation();
 requestAnimationFrame(frame);
 </script>
 
